@@ -1,0 +1,45 @@
+version: "1.0.0"
+
+services:
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:latest
+    container_name: dragonfly-instance
+    # This replicates your run command and flag.
+    command: ["--default_lua_flags=allow-undeclared-keys", "--bind=0.0.0.0:6379"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - dragonfly-data:/var/lib/dragonfly
+      - dragonfly-logs:/var/log/dragonfly
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "ss -ltn | grep -q ':6379' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-instance
+    environment:
+      MYSQL_ROOT_PASSWORD: example_root_password
+      MYSQL_DATABASE: analytics
+      MYSQL_USER: analytics_user
+      MYSQL_PASSWORD: analytics_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Mount SQL initialization script - auto-executes on first run
+      - ./database/events.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p${MYSQL_ROOT_PASSWORD} >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dragonfly-data:
+  dragonfly-logs:
+  mysql-data:
